@@ -10,11 +10,11 @@ def run_agent(messages: list[dict]) -> str:
     """Run one customer turn. The messages list is updated in place with the history."""
     for step in range(MAX_STEPS):
         response = client.messages.create(
-            model=MODEL,
+            model=MODEL,  # from llm.py (.env or default)
             max_tokens=2000,
-            system=SYSTEM_PROMPT,
-            tools=TOOLS,
-            messages=messages,
+            system=SYSTEM_PROMPT, # from prompts.py: rules + style
+            tools=TOOLS,  # from tools.py: 3 tool definitions
+            messages=messages, # the history 
         )
 
         # Keep the full reply (all block types) so the history stays valid

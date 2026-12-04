@@ -33,7 +33,7 @@ TOOLS = [
         "description": "Look up the delivery status of an order by its order number.",
         "input_schema": {
             "type": "object",
-            "properties": {"order_number": {"type": "string", "description": "For example ORD-1234"}},
+            "properties": {"order_number": {"type": "string", "description": "For example ORDER-1234"}},
             "required": ["order_number"],
         },
     },
