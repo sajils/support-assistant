@@ -1,5 +1,6 @@
 from pydantic import ValidationError
 from .schemas import Complaint
+from .rag import get_store
 
 #Fake data , can be modified to real one
 
@@ -25,6 +26,19 @@ def log_complaint(**data) -> str:
 def escalation(reason: str, summary : str) -> str:
     # Create a live ticket in CRM 
     return f"Escalted to human interface:  {reason}"
+
+def search_policies(query: str) -> str:
+    results = get_store().search(query, top_k=3)
+
+    if not results:
+        return "No relevant data found"
+
+     # Wrap each chunk in tags with its ID, so the model can cite it
+    return "\n\n".join(
+        f'<policy id="{chunk.id}" source="{chunk.source}" section="{chunk.section}" score="{score:.2f}">\n'
+        f"{chunk.text}\n</policy>"
+        for chunk, score in results
+    ) 
 
 # Tool definitions sent to the model
 TOOLS = [
@@ -55,6 +69,20 @@ TOOLS = [
             "required": ["reason", "summary"],
         },
     },
+     {
+        "name": "search_policies",
+        "description": (
+            "Search FreshCart's policy documents (refunds, delivery, substitutions, allergens). "
+            "Use for any question about rules, timescales, credits or what customers are entitled to."
+        ),
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "query": {"type": "string", "description": "The policy question, in plain words"}
+            },
+            "required": ["query"],
+        },
+    },
 ]
 
 # Map tool names to functions
@@ -62,6 +90,7 @@ REGISTRY = {
     "get_order_status": get_order_status,
     "log_complaint": log_complaint,
     "escalate_to_human": escalation,
+    "search_policies": search_policies,
 }
 
 def run_tool(name: str, tool_input: dict) -> tuple[str, bool]:
