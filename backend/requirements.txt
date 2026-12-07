@@ -3,3 +3,5 @@ pydantic
 python-dotenv
 numpy
 sentence-transformers
+psycopg[binary]
+pgvector
