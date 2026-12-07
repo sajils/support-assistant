@@ -1,6 +1,7 @@
 from dataclasses import dataclass
 from pathlib import Path
 import re
+import os
 
 import numpy as np
 from sentence_transformers import SentenceTransformer
@@ -16,6 +17,9 @@ MIN_SCORE = 0.35
 # Long sections are split into windows of this many words, with overlap
 MAX_WORDS = 200
 OVERLAP = 40
+
+_embedder: SentenceTransformer | None = None
+_store = None
 
 @dataclass
 class Chunk:
@@ -65,12 +69,22 @@ def chunk_markdown(path: Path) -> list[Chunk]:
             ))
       return chunks
 
+def get_embedder()-> SentenceTransformer:
+
+    global _embedder
+    if _embedder is None:
+        _embedder= SentenceTransformer(EMBEDDING_MODEL)
+    return _embedder
+
+def embedding_text(chunk: Chunk) -> str:
+    return f"{chunk.source} - {chunk.section}: {chunk.text}"
+
 
 class PolicyStore:
     """In-memory vector store over the policy documents."""
 
     def __init__(self, folder: Path = POLICY_DIR):
-        self.model = SentenceTransformer(EMBEDDING_MODEL)
+        self.model = get_embedder()
 
         # Chunk every markdown file in the folder
         self.chunks: list[Chunk] = []
@@ -78,7 +92,7 @@ class PolicyStore:
             self.chunks.extend(chunk_markdown(path))
 
         # Contextual enrichment: include source and section in what gets embedded
-        texts = [f"{c.source} - {c.section}: {c.text}" for c in self.chunks]
+        texts = [embedding_text(c) for c in self.chunks]
 
         # One normalised vector per chunk (a matrix: rows = chunks)
         self.vectors = self.model.encode(texts, normalize_embeddings=True)
@@ -102,10 +116,16 @@ _store: PolicyStore | None = None
 
 
 
-def get_store() -> PolicyStore:
+def get_store():
+    """Return the configured store. Both have the same search() interface."""
     global _store
     if _store is None:
-        _store = PolicyStore()
+        if os.environ.get("VECTOR_STORE", "memory") == "pgvector":
+            # Imported here to avoid a circular import
+            from .vector_store import PgVectorStore
+            _store = PgVectorStore()
+        else:
+            _store = PolicyStore()
     return _store
 
  
