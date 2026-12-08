@@ -52,7 +52,8 @@ def main():
     if stale:
         conn.execute("DELETE FROM policy_chunks WHERE id = ANY(%s)", (list(stale),))
 
-    total = conn.execute("SELECT count(*) FROM policy_chunks").fetchone()[0]
+    row = conn.execute("SELECT count(*) FROM policy_chunks").fetchone()
+    total = row[0] if row else 0
     print(f"Embedded {len(changed)} new/changed, removed {len(stale)} stale, {total} chunks stored.")
 
 
