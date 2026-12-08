@@ -1,4 +1,5 @@
 import os
+from typing import LiteralString, cast
 
 import psycopg
 from dotenv import load_dotenv
@@ -35,6 +36,20 @@ CREATE INDEX IF NOT EXISTS policy_chunks_tsv_idx
     ON policy_chunks USING gin (search_tsv);
 """
 
+REFUND_SCHEMA = """CREATE TABLE IF NOT EXISTS refund_requests (
+                    id SERIAL PRIMARY KEY, 
+                    idempotency_key TEXT NOT NULL UNIQUE,
+                    customer_id TEXT NOT NULL,
+                    order_number TEXT NOT NULL,
+                    amount_pence INTEGER NOT NULL CHECK(amount_pence > 0),
+                    reason TEXT NOT NULL,
+                    status TEXT NOT NULL CHECK (status IN ('approved', 'pending', 'rejected')),
+                    decided_by TEXT, 
+                    created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+                    decided_at       TIMESTAMPTZ
+                   ); """
+
+
 def connect()-> psycopg.Connection:
     conn = psycopg.connect(DATABASE_URL, autocommit=True)
     # Enable pgvector in this database (safe to run every time)
@@ -44,4 +59,9 @@ def connect()-> psycopg.Connection:
     return conn
 
 def init_schema(conn: psycopg.Connection) -> None:
-    conn.execute(SCHEMA)
+    # SCHEMA is an f-string built only from the EMBEDDING_DIM constant (no user input),
+    # so it's safe to tell the type checker to treat it as fixed SQL text
+    conn.execute(cast(LiteralString, SCHEMA))
+
+def init_refund_schema(conn: psycopg.Connection) -> None:
+    conn.execute(REFUND_SCHEMA)

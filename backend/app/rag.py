@@ -2,9 +2,14 @@ from dataclasses import dataclass
 from pathlib import Path
 import re
 import os
+from typing import TYPE_CHECKING
 
 import numpy as np
 from sentence_transformers import SentenceTransformer
+
+if TYPE_CHECKING:
+    # Only for type hints: a real import here would be circular
+    from .vector_store import PgVectorStore
 
 POLICY_DIR= Path(__file__).resolve().parent.parent / "data" / "policies"
 
@@ -19,7 +24,6 @@ MAX_WORDS = 200
 OVERLAP = 40
 
 _embedder: SentenceTransformer | None = None
-_store = None
 
 @dataclass
 class Chunk:
@@ -112,11 +116,10 @@ class PolicyStore:
 
 
 # Build the store once, on first use (loading the model takes a few seconds)
-_store: PolicyStore | None = None
+_store: "PolicyStore | PgVectorStore | None" = None
 
 
-
-def get_store():
+def get_store() -> "PolicyStore | PgVectorStore":
     """Return the configured store. Both have the same search() interface."""
     global _store
     if _store is None:
