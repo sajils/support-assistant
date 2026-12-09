@@ -13,3 +13,4 @@ MODEL= os.environ.get("MODEL", "claude-sonnet-5-5")
 # Automatic retires for tempory failures and timeout so call never hangs
 client= anthropic.Anthropic(max_retries=3, timeout=60.0)
 
+async_client = anthropic.AsyncAnthropic(max_retries=3, timeout=60.0)
