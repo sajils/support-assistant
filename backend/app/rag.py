@@ -1,3 +1,4 @@
+import functools
 from dataclasses import dataclass
 from pathlib import Path
 import re
@@ -80,6 +81,11 @@ def get_embedder()-> SentenceTransformer:
         _embedder= SentenceTransformer(EMBEDDING_MODEL)
     return _embedder
 
+
+@functools.lru_cache(maxsize=1024)
+def embed_query(query: str):
+    return get_embedder().encode(query, normalize_embeddings=True)
+
 def embedding_text(chunk: Chunk) -> str:
     return f"{chunk.source} - {chunk.section}: {chunk.text}"
 
@@ -103,7 +109,7 @@ class PolicyStore:
 
     def search(self, query: str, top_k: int = 3) -> list[tuple[Chunk, float]]:
         # Embed the question with the SAME model, also normalised
-        query_vector = self.model.encode(query, normalize_embeddings=True)
+        query_vector = embed_query(query)
 
         # Normalised vectors: dot product = cosine similarity, for every chunk at once
         scores = self.vectors @ query_vector

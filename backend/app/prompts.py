@@ -1,3 +1,5 @@
+from anthropic.types import TextBlockParam
+
 # The version is logged with every request, so behaviour changes are traceable
 PROMPT_VERSION = "support-v3"
 
@@ -33,6 +35,8 @@ Resolve customer questions about orders and problems quickly, accurately and pol
 <style>
 Friendly and clear, British English, under 80 words per reply.
 </style>"""
-
+SYSTEM_BLOCKS: list[TextBlockParam] = [
+    {"type": "text", "text": SYSTEM_PROMPT, "cache_control": {"type": "ephemeral"}},
+]
 
 

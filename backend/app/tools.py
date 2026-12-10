@@ -1,4 +1,5 @@
 import os
+import random
 from decimal import Decimal
 
 from anthropic.types import ToolParam
@@ -8,6 +9,7 @@ from .approvals import create_refund_request
 from .context import RequestContext
 from .rag import get_store
 from .schemas import Complaint, RefundRequest
+from .resilience import retry
 
 
 # Fake order system. Each order now has an OWNER and a TOTAL.
@@ -23,10 +25,22 @@ ORDERS = {
 # In-memory complaint store (unchanged from Day 1)
 COMPLAINTS: list[Complaint] = []
 
+@retry(times=3) 
+def fetch_order(order_number: str) -> dict | None:
+    """Pretend this calls a separate order service over the network, which can fail briefly."""
+    # Read the chaos setting on each call, so tests can change it
+    chaos_fail_rate = float(os.environ.get("CHAOS_FAIL_RATE", "0"))
+
+    # Simulate a temporary failure some of the time
+    if random.random() < chaos_fail_rate:
+        raise ConnectionError("Order service unavailable (simulated)")
+
+    return ORDERS.get(order_number.strip().upper())
+
 
 def find_own_order(context: RequestContext, order_number: str) -> dict | None:
     """Return the order ONLY if it belongs to the signed-in customer."""
-    order = ORDERS.get(order_number.strip().upper())
+    order = fetch_order(order_number)
 
     # Not found, or someone else's order: both look the same to the caller,
     # so we never reveal that another customer's order exists
@@ -165,3 +179,7 @@ def run_tool(name: str, tool_input: dict, context: RequestContext) -> tuple[str,
     except (ValidationError, TypeError) as error:
         # ValidationError: bad values. TypeError: unexpected or missing argument names.
         return f"Invalid input: {error}", True
+    except (ConnectionError, TimeoutError):
+        # All retries failed: degrade gracefully instead of crashing
+        return ("The order system is temporarily unavailable. Apologise, "
+                "and offer to escalate to a colleague."), True

@@ -14,3 +14,5 @@ MODEL= os.environ.get("MODEL", "claude-sonnet-5-5")
 client= anthropic.Anthropic(max_retries=3, timeout=60.0)
 
 async_client = anthropic.AsyncAnthropic(max_retries=3, timeout=60.0)
+
+FALLBACK_MODEL = os.environ.get("FALLBACK_MODEL", "claude-haiku-5-5") or None

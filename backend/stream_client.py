@@ -26,6 +26,11 @@ def main():
                 headers={"Authorization": f"Bearer {TOKEN}"},
             ) as response:
                 # Stop with a clear error for 401, 404, 422 and so on
+                if response.status_code == 429:
+                    wait = response.headers.get("Retry-After", "a few")
+                    print(f"Too many requests. Please wait {wait} seconds.\n")
+                    continue
+
                 response.raise_for_status()
 
                 for line in response.iter_lines():
