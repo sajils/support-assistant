@@ -65,3 +65,9 @@ def init_schema(conn: psycopg.Connection) -> None:
 
 def init_refund_schema(conn: psycopg.Connection) -> None:
     conn.execute(REFUND_SCHEMA)
+
+def check_database() -> None:
+    """Raise an error if the database can't be reached within 3 seconds."""
+    # "with" closes this short-lived connection automatically
+    with psycopg.connect(DATABASE_URL, connect_timeout=3) as conn:
+        conn.execute("SELECT 1")
