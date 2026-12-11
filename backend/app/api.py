@@ -14,6 +14,7 @@ from .agent import stream_agent
 from .audit import audit, new_conversation_id
 from .context import RequestContext
 from .resilience import RateLimiter
+from .db import check_database
 
 # ===== Settings =====
 REQUEST_DEADLINE_SECONDS = float(os.environ.get("REQUEST_DEADLINE_SECONDS", "90"))
@@ -95,6 +96,18 @@ def sse(event: dict) -> str:
 @app.get("/health")
 async def health():
     return {"status": "ok"}
+
+@app.get("/ready")
+async def ready():
+    """Readiness: can this instance actually serve requests right now?"""
+    try:
+        # The database check is blocking, so run it in a worker thread
+        await asyncio.to_thread(check_database)
+    except Exception as error:
+        audit("not_ready", error=repr(error))
+        # 503 tells the load balancer: don't send traffic here yet
+        raise HTTPException(status_code=503, detail="Database unavailable")
+    return {"status": "ready"}
 
 
 @app.post("/v1/chat", response_model=ChatResponse)

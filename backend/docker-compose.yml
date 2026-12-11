@@ -1,0 +1,57 @@
+# Three services: the database, a one-off ingestion job, and the API
+
+services:
+
+  # ----- PostgreSQL with pgvector -----
+  db:
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_USER: freshcart
+      POSTGRES_PASSWORD: freshcart
+      POSTGRES_DB: freshcart
+    # A named volume keeps the data when containers are recreated
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    # Other services wait until this check passes
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U freshcart -d freshcart"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    # No "ports:" entry: only other containers can reach it. This avoids clashing
+    # with any PostgreSQL already using 5432/5433 on your laptop.
+
+  # ----- One-off job: load the policy documents into the database -----
+  ingest:
+    build: .
+    image: freshcart-support-api
+    command: ["python", "ingest.py"]
+    env_file: .env
+    environment:
+      # Inside Docker, the database's address is the SERVICE NAME "db", not localhost
+      DATABASE_URL: postgresql://freshcart:freshcart@db:5432/freshcart
+    depends_on:
+      db:
+        condition: service_healthy
+
+  # ----- The API -----
+  api:
+    build: .
+    image: freshcart-support-api
+    env_file: .env
+    # These override the matching values from .env
+    environment:
+      DATABASE_URL: postgresql://freshcart:freshcart@db:5432/freshcart
+      VECTOR_STORE: pgvector
+      AUDIT_SINK: stdout
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+      # Start only after ingestion has finished successfully
+      ingest:
+        condition: service_completed_successfully
+
+volumes:
+  pgdata:

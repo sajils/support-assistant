@@ -1,5 +1,7 @@
 # json turns Python dictionaries into text, one record per line
 import json
+import os
+import sys
 
 # uuid creates random unique IDs
 import uuid
@@ -27,18 +29,19 @@ def new_conversation_id() -> str:
 
 
 def audit(event: str, **fields) -> None:
-    """Append one audit record as a single line of JSON."""
-
-    # Build the record: timestamp + event name + whatever extra fields were passed in.
-    # **fields collects any named arguments into a dictionary,
-    # e.g. audit("tool_call", tool="search_policies") → fields = {"tool": "search_policies"}
+    """Write one audit record as a JSON line: to a file locally, or to stdout in containers."""
     record = {
         "timestamp": datetime.now(timezone.utc).isoformat(),
         "event": event,
-        **fields,   # spread the extra fields into the record (like {...fields} in JavaScript)
+        **fields,
     }
+    line = json.dumps(record, default=str)
 
-    # Open the file in "a" (append) mode, so earlier records are kept
-    with AUDIT_FILE.open("a", encoding="utf-8") as file:
-        # default=str converts anything JSON can't handle (like Decimal or dates) into text
-        file.write(json.dumps(record, default=str) + "\n")
+    # Read the setting on every call, so .env and container settings both work
+    if os.environ.get("AUDIT_SINK", "file") == "stdout":
+        # Containers: print it; the platform (Docker, CloudWatch) collects stdout
+        print(line, file=sys.stdout, flush=True)
+    else:
+        # Local development: append to logs/audit.jsonl as before
+        with AUDIT_FILE.open("a", encoding="utf-8") as file:
+            file.write(line + "\n")

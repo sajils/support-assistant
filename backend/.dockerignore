@@ -1,0 +1,11 @@
+# Secrets must never be copied into an image
+.env
+
+# Local environment and caches: rebuilt inside the image instead
+.venv/
+__pycache__/
+*.pyc
+
+# Local logs and git history aren't needed to run the app
+logs/
+.git/

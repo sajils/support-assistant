@@ -1,0 +1,46 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+jobs:
+  # ----- Job 1: install and check the code -----
+  checks:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      # Only for import checks; the client isn't used to call the API here
+      ANTHROPIC_API_KEY: dummy-key-for-import-checks
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+      - name: Install CPU-only PyTorch
+        run: pip install --index-url https://download.pytorch.org/whl/cpu torch
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+      - name: Check every module imports
+        run: python -c "import app.api, app.agent, app.tools, app.rag, app.approvals; print('imports OK')"
+      # Day 7 adds: run the evaluation suite as a quality gate here
+
+  # ----- Job 2: build the Docker image -----
+  docker:
+    needs: checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the image
+        # Tag with the commit id, so every image is traceable to its code
+        run: docker build -t freshcart-support-api:${{ github.sha }} backend
+      # For real deployment, the next steps would be:
+      #   1. Log in to AWS using OIDC (no stored AWS keys)
+      #   2. Push the image to ECR
+      #   3. Update the ECS service (rolling, blue-green or canary)
