@@ -5,6 +5,7 @@ on:
     branches: [main]
   push:
     branches: [main]
+  workflow_dispatch:
 
 jobs:
   # ----- Job 1: install and check the code -----
@@ -44,3 +45,9 @@ jobs:
       #   1. Log in to AWS using OIDC (no stored AWS keys)
       #   2. Push the image to ECR
       #   3. Update the ECS service (rolling, blue-green or canary)
+    on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:       # adds a "Run workflow" button
