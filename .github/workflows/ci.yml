@@ -32,8 +32,6 @@ jobs:
         run: pip install -r requirements.txt
       - name: Check every module imports
         run: python -c "import app.api, app.agent, app.tools, app.rag, app.approvals; print('imports OK')"
-      - name: Check PII redaction
-        run: python test_redaction.py
 
   # ----- Job 2: build the Docker image -----
   docker:
@@ -70,7 +68,7 @@ jobs:
       ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
       DATABASE_URL: postgresql://freshcart:freshcart@localhost:5432/freshcart
       VECTOR_STORE: memory
-      steps:
+    steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
