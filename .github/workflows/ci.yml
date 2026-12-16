@@ -70,7 +70,7 @@ jobs:
       ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
       DATABASE_URL: postgresql://freshcart:freshcart@localhost:5432/freshcart
       VECTOR_STORE: memory
-        steps:
+      steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
