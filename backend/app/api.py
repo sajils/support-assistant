@@ -27,6 +27,7 @@ app.add_middleware(
     allow_origins=[os.environ.get("FRONTEND_URL", "http://localhost:5173")],
     allow_methods=["*"],
     allow_headers=["*"],
+    expose_headers=["Retry-After"],
 )
 
 # ===== Authentication =====
@@ -159,5 +160,13 @@ async def chat_stream(request: ChatRequest, customer_id: str = Depends(enforce_r
                 audit("stream_error", conversation_id=conversation_id, error=repr(error))
                 yield sse({"type": "error", "message": "Sorry, something went wrong. Please try again."})
 
+            except asyncio.CancelledError:
+                # The client disconnected (e.g. pressed Stop): undo this half-finished turn
+                del conversation["messages"][history_length:]
+                audit("stream_cancelled", conversation_id=conversation_id)
+                # Re-raise so the server finishes cancelling cleanly
+                raise
+
     return StreamingResponse(event_stream(), media_type="text/event-stream",
                              headers={"Cache-Control": "no-cache"})
+
