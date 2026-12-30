@@ -170,3 +170,16 @@ async def chat_stream(request: ChatRequest, customer_id: str = Depends(enforce_r
     return StreamingResponse(event_stream(), media_type="text/event-stream",
                              headers={"Cache-Control": "no-cache"})
 
+class Feedback(BaseModel):
+    conversation_id: str
+    helpful: bool
+    comment: str | None = Field(default=None, max_length=500)
+
+
+@app.post("/v1/feedback")
+async def feedback(item: Feedback, customer_id: str = Depends(get_customer_id)):
+    # Only accept feedback on the customer's own conversations (404 otherwise)
+    get_conversation(item.conversation_id, customer_id)
+    audit("user_feedback", conversation_id=item.conversation_id, customer_id=customer_id,
+          helpful=item.helpful, comment=item.comment)
+    return {"status": "recorded"}
